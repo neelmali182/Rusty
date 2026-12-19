@@ -25,6 +25,9 @@ struct Report {
     pending: Vec<ai::Source>,
     ai_drafts: usize,
     ai_requests: usize,
+    project_status: String,
+    project_file: String,
+    repairs: usize,
     entries: Vec<Entry>,
     converted: usize,
     review: usize,
@@ -344,8 +347,11 @@ impl Report {
     fn finish(&self, out: &Path) -> Result<()> {
         let mut readme=format!("# RUSTY migration\n\n{} compiler-checked | {} need review | {} inspected | {} skipped\n\nEach source is independent. Review numeric types, edge cases, input/output and dependencies before running. Compiler checks do not establish equivalent behavior. See report.json for details.\n\n",self.converted,self.review,self.inspected,self.skipped);
         let mut modules = String::new();
+        if !self.project_status.is_empty() {
+            readme+=&format!("## Combined project\n\n{}\n\nRepair requests: {}. Check project-log.txt for details. Inspect generated code before running it.\n\n",self.project_status,self.repairs);
+        }
         if self.ai_requests > 0 {
-            readme+=&format!("{} AI requests attempted. {} input files have draft translations under ai-drafts/. Each batch shares one Rust draft. These files are unverified, excluded from Cargo and require manual integration. Inspect them before compiling or running.\n\n", self.ai_requests,self.ai_drafts);
+            readme+=&format!("{} AI requests attempted. {} input files have original drafts in ai-drafts/. The individual drafts are unverified.\n\n", self.ai_requests,self.ai_drafts);
         }
         for e in &self.entries {
             if e.status == "converted" {
@@ -372,7 +378,7 @@ impl Report {
                 }
             }
         } else {
-            readme += "No local units passed compiler checks. No Cargo package was created.\n"
+            readme += "No separate local Cargo targets were created.\n"
         }
         fs::write(out.join("README.md"), readme)?;
         fs::write(out.join("report.json"), serde_json::to_vec_pretty(self)?)?;
@@ -405,8 +411,13 @@ fn github(url: &str) -> Result<String> {
 }
 fn run() -> Result<()> {
     let mut args: Vec<_> = env::args().skip(1).collect();
-    let studio = args.last().is_some_and(|a| a == "--studio");
-    let hybrid = studio || args.last().is_some_and(|a| a == "--hybrid");
+    let project = args
+        .last()
+        .is_some_and(|a| a == "--project" || a == "--studio-project");
+    let studio = args
+        .last()
+        .is_some_and(|a| a == "--studio" || a == "--studio-project");
+    let hybrid = project || studio || args.last().is_some_and(|a| a == "--hybrid");
     if hybrid {
         args.pop();
     }
@@ -414,7 +425,7 @@ fn run() -> Result<()> {
     env::remove_var("RUSTY_AI_KEY");
     if args.is_empty() || args[0] == "--help" {
         println!(
-            "rusty convert <file|folder|zip|https://github.com/owner/repo> [--out NEW_FOLDER] [--hybrid]"
+            "rusty convert <file|folder|zip|https://github.com/owner/repo> [--out NEW_FOLDER] [--hybrid|--project]"
         );
         return Ok(());
     }
@@ -468,7 +479,7 @@ fn run() -> Result<()> {
     fs::create_dir(&dest)
         .map_err(|e| format!("Choose a new output directory ({}): {e}", dest.display()))?;
     let out = dest.canonicalize()?;
-    fs::write(out.join(".rusty-output"), "RUSTY 0.2\n")?;
+    fs::write(out.join(".rusty-output"), "RUSTY 0.3\n")?;
     let mut r = Report::default();
     if hybrid {
         let kib = env::var("RUSTY_LOCAL_KIB")
@@ -495,7 +506,10 @@ fn run() -> Result<()> {
     }
     if hybrid {
         r.finish(&out)?;
-        ai::process(&mut r, &out, studio, key)?;
+        ai::process(&mut r, &out, studio, key, project)?;
+        if !r.project_status.is_empty() {
+            println!("{}", r.project_status);
+        }
         println!(
             "{} AI requests, {} files with AI drafts",
             r.ai_requests, r.ai_drafts

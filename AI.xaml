@@ -8,7 +8,7 @@
  </Window.Resources>
  <Border Background="#171B1F" Padding="24"><DockPanel>
   <TextBlock DockPanel.Dock="Top" Text="Review AI requests" FontSize="24" FontWeight="SemiBold" Foreground="White"/>
-  <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="Checked batches send the displayed filenames and full source to the endpoint below. Review for secrets and confirm you can share this code. Provider charges may apply. Responses are unverified Rust drafts."/>
+  <TextBlock Name="Notice" DockPanel.Dock="Top" TextWrapping="Wrap" Text="Checked batches send the displayed filenames and full source to the endpoint below. Review for secrets and confirm you can share this code. Provider charges may apply. Responses are unverified Rust drafts."/>
   <Grid DockPanel.Dock="Top" Margin="0,8,0,6">
    <Grid.ColumnDefinitions><ColumnDefinition Width="195"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <StackPanel Margin="0,0,12,0">

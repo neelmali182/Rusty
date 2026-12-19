@@ -21,7 +21,8 @@ public class Entry {
 }
 public class Report {
     public Entry[] entries {get; set;}
-    public int converted, review, inspected, skipped, ai_requests, ai_drafts;
+    public int converted, review, inspected, skipped, ai_requests, ai_drafts, repairs;
+    public string project_status, project_file;
 }
 class Studio {
     Window window;
@@ -35,8 +36,21 @@ class Studio {
     ListBox files;
     string examples { get {return Path.Combine(home,"examples");} }
     [STAThread] static int Main(string[] args) {
+        string unpack=null;
         try {
             var studio=new Studio();
+            var assembly=Assembly.GetExecutingAssembly();
+            if(assembly.GetManifestResourceNames().Contains("rusty.exe")){
+                unpack=Path.Combine(Path.GetTempPath(),"Rusty-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(Path.Combine(unpack,"examples"));
+                foreach(string file in new[]{"rusty.exe","rust-toolchain","countdown.js","factorial.c","squares.py"}){
+                    string folder=file=="rusty.exe"||file=="rust-toolchain"?unpack:Path.Combine(unpack,"examples");
+                    using(var bytes=assembly.GetManifestResourceStream(file))
+                    using(var output=new FileStream(Path.Combine(folder,file),FileMode.CreateNew,FileAccess.Write))
+                        bytes.CopyTo(output);
+                }
+                studio.home=unpack;
+            }
             if(args.Length==2 && args[0]=="--test"){
                 studio.window.Width=1060;
                 studio.window.Height=728;
@@ -49,7 +63,7 @@ class Studio {
                 studio.LoadReport(studio.ConvertProject(studio.examples,args[1]));
                 studio.Snapshot(args[1]+"-result.png");
                 studio.Get<CheckBox>("Hybrid").IsChecked=true;
-                studio.ConvertProject(studio.examples,args[1]+"-plan","0",args[1]);
+                studio.ConvertProject(studio.examples,args[1]+"-plan","0",args[1],true);
                 studio.window.Close();
             }else studio.window.ShowDialog();
             return 0;
@@ -57,6 +71,15 @@ class Studio {
             if(args.Length==2 && args[0]=="--test") File.WriteAllText(args[1]+"-error.log",ex.ToString());
             else MessageBox.Show(ex.Message,"RUSTY");
             return 1;
+        } finally {
+            if(unpack!=null){
+                try{
+                    foreach(string file in new[]{"rusty.exe","rust-toolchain","examples/countdown.js","examples/factorial.c","examples/squares.py"})
+                        File.Delete(Path.Combine(unpack,file));
+                    Directory.Delete(Path.Combine(unpack,"examples"));
+                    Directory.Delete(unpack);
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+            }
         }
     }
     void Snapshot(string path, Window target=null){
@@ -82,8 +105,8 @@ class Studio {
         string original=mode.Text;
         RoutedEventHandler update=delegate{
             bool enabled=hybrid.IsChecked==true;
-            Get<ComboBox>("Threshold").Visibility=Get<TextBlock>("Route").Visibility=enabled?Visibility.Visible:Visibility.Collapsed;
-            mode.Text=enabled?"Large files and unsupported source go to review. Nothing goes to an AI provider until you select and send.":original;
+            Get<CheckBox>("Project").Visibility=Get<ComboBox>("Threshold").Visibility=Get<TextBlock>("Route").Visibility=enabled?Visibility.Visible:Visibility.Collapsed;
+            mode.Text=enabled?"Review batches before sending. Combine + repair builds one project from your selection.":original;
         };
         hybrid.Checked+=update;hybrid.Unchecked+=update;
         source.TextChanged+=delegate {Get<TextBlock>("Hint").Visibility=source.Text.Length==0 ? Visibility.Visible:Visibility.Hidden;};
@@ -133,10 +156,10 @@ class Studio {
         if(s.Contains("\""))throw new Exception("Remove quotes from the path.");
         return "\""+s+new string('\\',s.Length-s.TrimEnd('\\').Length)+"\"";
     }
-    Report ConvertProject(string input,string dir,string threshold=null,string test=null){
+    Report ConvertProject(string input,string dir,string threshold=null,string test=null,bool project=false){
         Directory.CreateDirectory(Path.GetDirectoryName(dir));
         var json=new JavaScriptSerializer{MaxJsonLength=134217728};
-        var info=new ProcessStartInfo(Path.Combine(home,"rusty.exe"),"convert "+Quote(input)+" --out "+Quote(dir)+(threshold==null?"":" --studio"));
+        var info=new ProcessStartInfo(Path.Combine(home,"rusty.exe"),"convert "+Quote(input)+" --out "+Quote(dir)+(threshold==null?"":project?" --studio-project":" --studio"));
         info.WorkingDirectory=home;
         info.UseShellExecute=false;info.CreateNoWindow=true;
         info.RedirectStandardError=true;info.StandardErrorEncoding=Encoding.UTF8;
@@ -151,14 +174,14 @@ class Studio {
                         var groups=json.Deserialize<Candidate[][]>(line);
                         if(groups.Length>0){
                             var answer=window.Dispatcher.Invoke(new Func<string>(()=>{
-                                var review=new Review(window,groups);
+                                var review=new Review(window,groups,project);
                                 if(test!=null){
                                     review.window.WindowStartupLocation=WindowStartupLocation.Manual;
                                     review.window.ShowInTaskbar=false;review.window.Left=-4000;review.window.Show();
                                     Snapshot(test+"-review.png",review.window);review.window.Close();return "";
                                 }
                                 var res=review.Show();
-                                if(res.Length>0){summary.Text="Waiting for AI drafts…";title.Text="Sending selected batches only";}
+                                if(res.Length>0){summary.Text=project?"Assembling and building your project…":"Waiting for AI drafts…";title.Text=project?"Selected inputs · up to 3 repairs":"Sending selected batches only";}
                                 return res;
                             }));
                             var bytes=Encoding.UTF8.GetBytes(answer+"\n");
@@ -181,7 +204,14 @@ class Studio {
         Get<Button>("Open").IsEnabled=true;
         summary.Text=String.Format("{0} converted   ·   {1} review   ·   {2} inspected   ·   {3} skipped",report.converted,report.review,report.inspected,report.skipped);
         if(report.ai_requests>0)summary.Text=report.ai_drafts+" AI draft inputs   ·   "+summary.Text;
-        files.ItemsSource=report.entries.OrderBy(x=>x.status=="AI draft"?0:x.status=="review"&&report.ai_requests>0?1:x.status=="converted"?2:x.status=="review"?3:4).ToArray();
+        var rows=report.entries.OrderBy(x=>x.status=="AI draft"?0:x.status=="review"&&report.ai_requests>0?1:x.status=="converted"?2:x.status=="review"?3:4).ToList();
+        if(!String.IsNullOrEmpty(report.project_status)){
+            bool built=!String.IsNullOrEmpty(report.project_file);
+            summary.Text=(built?"Cargo build passed":"Project needs review")+"   ·   "+report.repairs+" repairs   ·   "+report.ai_requests+" API calls";
+            rows.Insert(0,new Entry{source="Combined project",status=built?"built":"review",output=built?report.project_file:"project-log.txt",detail=report.project_status});
+            if(built)rows.Insert(1,new Entry{source="Assembly log",status="details",output="project-log.txt",detail="Review generated code before running."});
+        }
+        files.ItemsSource=rows;
         if(files.Items.Count>0)files.SelectedIndex=0;
         else{title.Text="Empty report";code.Text="No files found in this input.";detail.Text="Try another source.";}
     }
@@ -192,7 +222,8 @@ class Studio {
         var dir=Path.Combine(destination,"Rusty-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
         running=true;
         var threshold=Get<CheckBox>("Hybrid").IsChecked==true?new[]{"0","4","12","48","128"}[Get<ComboBox>("Threshold").SelectedIndex]:null;
-        Get<CheckBox>("Hybrid").IsEnabled=Get<ComboBox>("Threshold").IsEnabled=false;
+        bool project=threshold!=null&&Get<CheckBox>("Project").IsChecked==true;
+        Get<CheckBox>("Project").IsEnabled=Get<CheckBox>("Hybrid").IsEnabled=Get<ComboBox>("Threshold").IsEnabled=false;
         var buttons=new[]{"Try","FilePick","FolderPick","Go","Change","Copy"};
         foreach(var key in buttons)Get<Button>(key).IsEnabled=false;
         source.IsEnabled=false;Get<Button>("Open").IsEnabled=false;
@@ -200,11 +231,11 @@ class Studio {
         Get<StackPanel>("Intro").Visibility=Visibility.Collapsed;
         files.ItemsSource=null;summary.Text="Translating and checking Rust…";
         title.Text="Working locally";code.Text="";detail.Text="Output will be saved in a new folder.";
-        try {LoadReport(await Task.Run(()=>ConvertProject(input,dir,threshold)));}
+        try {LoadReport(await Task.Run(()=>ConvertProject(input,dir,threshold,null,project)));}
         catch(Exception ex){summary.Text="Conversion stopped";title.Text="Details";code.Text=ex.Message;detail.Text="Check the input, output location and Rust installation.";}
         finally{
             running=false;source.IsEnabled=true;
-            Get<CheckBox>("Hybrid").IsEnabled=Get<ComboBox>("Threshold").IsEnabled=true;
+            Get<CheckBox>("Project").IsEnabled=Get<CheckBox>("Hybrid").IsEnabled=Get<ComboBox>("Threshold").IsEnabled=true;
             foreach(var key in buttons)Get<Button>(key).IsEnabled=true;
             Get<ProgressBar>("Busy").Visibility=Visibility.Collapsed;
         }

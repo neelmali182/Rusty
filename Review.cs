@@ -19,10 +19,15 @@ class Review {
         window.ShowDialog();
         return answer;
     }
-    public Review(Window owner, Candidate[][] groups){
+    public Review(Window owner, Candidate[][] groups,bool project){
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("AI.xaml"))
             window=(Window)XamlReader.Load(stream);
         window.Owner=owner;
+        if(project){
+            Get<TextBlock>("Notice").Text="Select all batches for a complete project. Checked source or local Rust, generated modules and compiler errors go to this provider. Check for secrets. Charges may apply for translation, assembly and up to 3 repairs. Cargo builds offline without running the result.";
+            Get<CheckBox>("All").Content="Select all batches";
+            Get<Button>("Send").Content="Combine selected";
+        }
         var provider=Get<ComboBox>("Provider");
         var endpoint=Get<TextBox>("Endpoint");
         var key=Get<PasswordBox>("Key");
@@ -49,7 +54,7 @@ class Review {
         Func<int[]> selection=()=>Enumerable.Range(0,groups.Length).Where(i=>checks[i].IsChecked==true).ToArray();
         Action refresh=()=>{
             var selected=selection();
-            count.Text=String.Format("{0} of {1} requests   ·   {2:N0} bytes of source",selected.Length,groups.Length,
+            count.Text=String.Format("{0} of {1} batches   ·   {2:N0} bytes of source",selected.Length,groups.Length,
                 selected.Sum(i=>groups[i].Sum(s=>Encoding.UTF8.GetByteCount(s.code))));
             send.IsEnabled=selected.Length>0;
         };

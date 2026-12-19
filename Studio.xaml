@@ -31,9 +31,10 @@
   <DockPanel Margin="0,0,0,22">
    <Path Fill="#FF8755" Width="47" Height="32" Stretch="Fill" Data="M0 2H2V4H4V2H6V6H4V8H6V6H8V4H10V2H12V4H16V2H18V4H20V6H22V8H24V6H22V2H24V4H26V2H28V8H26V10H22V12H26V16H24V14H22V16H20V12H18V16H16V14H12V16H10V12H8V16H6V14H4V16H2V12H6V10H2V8H0Z M10 7H12V10H10Z M16 7H18V10H16Z"/>
    <TextBlock FontSize="26" FontWeight="Bold" Margin="12,0,16,0" Text="RUSTY"/>
-   <TextBlock VerticalAlignment="Center" Style="{StaticResource muted}" Text="Migration studio   /   v0.2"/>
+   <TextBlock VerticalAlignment="Center" Style="{StaticResource muted}" Text="Migration studio   /   v0.3"/>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-    <TextBlock Name="Route" Text="Send candidates to review at" VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource muted}" Visibility="Collapsed"/>
+    <CheckBox Name="Project" Content="Combine + repair" IsChecked="True" Foreground="#F5F3EF" VerticalAlignment="Center" Margin="0,0,18,0" Visibility="Collapsed"/>
+    <TextBlock Name="Route" Text="AI from" VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource muted}" Visibility="Collapsed"/>
     <ComboBox Name="Threshold" Width="90" Height="28" SelectedIndex="2" Margin="0,0,14,0" Visibility="Collapsed"><ComboBoxItem>0 KiB</ComboBoxItem><ComboBoxItem>4 KiB</ComboBoxItem><ComboBoxItem>12 KiB</ComboBoxItem><ComboBoxItem>48 KiB</ComboBoxItem><ComboBoxItem>128 KiB</ComboBoxItem></ComboBox>
     <Border Background="#1B2C27" Padding="13,8" CornerRadius="16"><CheckBox Name="Hybrid" Foreground="#8BDFB9" FontWeight="SemiBold" Content="Hybrid AI" ToolTip="Review large files and local translation failures for optional API conversion."/></Border>
    </StackPanel>
