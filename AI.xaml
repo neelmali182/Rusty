@@ -1,0 +1,43 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="RUSTY   /   Review AI requests" Width="900" Height="675" MinWidth="760" MinHeight="550" Background="#171B1F" Foreground="White" FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterOwner">
+ <Window.Resources>
+  <Style TargetType="TextBox">
+   <Setter Property="Background" Value="#101316"/><Setter Property="BorderBrush" Value="#444D56"/>
+   <Setter Property="Foreground" Value="#EDF2F6"/><Setter Property="CaretBrush" Value="White"/><Setter Property="Padding" Value="8,6"/>
+  </Style>
+  <Style TargetType="TextBlock"><Setter Property="Margin" Value="0,5,0,4"/><Setter Property="Foreground" Value="#CED7E0"/></Style>
+ </Window.Resources>
+ <Border Background="#171B1F" Padding="24"><DockPanel>
+  <TextBlock DockPanel.Dock="Top" Text="Review AI requests" FontSize="24" FontWeight="SemiBold" Foreground="White"/>
+  <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="Checked batches send the displayed filenames and full source to the endpoint below. Review for secrets and confirm you can share this code. Provider charges may apply. Responses are unverified Rust drafts."/>
+  <Grid DockPanel.Dock="Top" Margin="0,8,0,6">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="195"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <StackPanel Margin="0,0,12,0">
+    <TextBlock Text="Provider"/>
+    <ComboBox Name="Provider" Height="33"><ComboBoxItem>OpenAI</ComboBoxItem><ComboBoxItem>Google Gemini</ComboBoxItem><ComboBoxItem>Anthropic Claude</ComboBoxItem><ComboBoxItem>OpenRouter</ComboBoxItem><ComboBoxItem>Local server</ComboBoxItem><ComboBoxItem>Custom compatible API</ComboBoxItem></ComboBox>
+    <TextBlock Text="Model ID"/><TextBox Name="Model" Height="33"/>
+   </StackPanel>
+   <StackPanel Grid.Column="1">
+    <TextBlock Text="Chat Completions endpoint"/>
+    <TextBox Name="Endpoint" Height="33"/>
+    <TextBlock Text="API key   /   used for this run only"/>
+    <PasswordBox Name="Key" Height="33" Padding="8,6" Background="#101316" BorderBrush="#444D56" Foreground="White" CaretBrush="White"/>
+   </StackPanel>
+  </Grid>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,15,0,0">
+   <Button Name="Send" DockPanel.Dock="Right" Content="Send selected" Background="#FF8956" Padding="18,9" FontWeight="SemiBold" Cursor="Hand"/>
+   <Button Name="Cancel" DockPanel.Dock="Right" Content="Keep local only" IsCancel="True" Margin="0,0,10,0" Padding="15,9" Cursor="Hand"/>
+   <TextBlock Name="Count" VerticalAlignment="Center" Foreground="#FFA175"/>
+  </DockPanel>
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="265"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <DockPanel Margin="0,0,12,0">
+    <CheckBox Name="All" DockPanel.Dock="Top" Content="Select all requests" Foreground="White" Margin="0,10"/>
+    <ListBox Name="Batches" Background="#F0F2F4" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+   </DockPanel>
+   <DockPanel Grid.Column="1">
+    <TextBlock DockPanel.Dock="Top" Text="Source preview" Margin="0,10"/>
+    <TextBox Name="Preview" IsReadOnly="True" FontFamily="Consolas" FontSize="13" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+   </DockPanel>
+  </Grid>
+ </DockPanel>
+</Border></Window>

@@ -1,0 +1,14 @@
+/target/
+*.exe
+*.pdb
+*.zip
+*.log
+.env
+.env.*
+*.pem
+*.key
+/Conversions/
+/rusty-output/
+/ai-drafts/
+.vs/
+.idea/
